@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+</head>
+
+<body>
+  
+</body>
+
+</html><!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>РАМС 5×5</title></head>
+<body style="margin:0;background:#0d331f;color:#fff;font-family:sans-serif;height:100dvh;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between">
+<script>
+const U = decodeURIComponent;
+const LT = U('%3C'), GT = U('%3E');
+const el = (t, c, h, f) => { const e = document.createElement(t); if(c) e.style.cssText = c; if(h!==undefined) e.innerHTML = h; if(f) e.onclick = f; return e; };
+const S = Array.of('♠','♣','♥','♦'), R = Array.of({l:'7',v:7},{l:'8',v:8},{l:'9',v:9},{l:'10',v:10},{l:'В',v:11},{l:'Д',v:12},{l:'К',v:13},{l:'Т',v:14});
+const red = s => s==='♥'||s==='♦';
+
+let G = { pl: Array.of({id:0,n:'Вы'},{id:1,n:'Михалыч'},{id:2,n:'Серёга'},{id:3,n:'Витя'},{id:4,n:'Лёха'}), dl:0, rn:0, tc:null, td:0, pk:Array.of(), pkt:0, pkp:-1, ph:'B', tn:0, bc:0, hr:null, tk:Array.of(), ls:null, fin:0, rev:null, msg:'' };
+
+function newGame() {
+  G.pl.forEach(p => { p.sc=20; p.ps=0; });
+  G.dl = Math.floor(Math.random()*5); G.rn = 0; nextRound();
+}
+
+function nextRound() {
+  G.rn++; G.rev = null; let d = Array.of();
+  S.forEach(s => R.forEach(r => d.push({s, v:r.v, l:r.l})));
+  for(let i=d.length-1;i>0;i--) { let j=Math.floor(Math.random()*(i+1)); let t=d.at(i); d.splice(i,1,d.at(j)); d.splice(j,1,t); }
+  G.pl.forEach(p => { p.h=d.splice(0,5); p.tr=0; p.act=0; p.fld=0; p.st=''; p.m=0; });
+  G.pk = d.splice(0,5); G.tc = d.at(0); G.td = 0;
+  G.pl.forEach(p => p.h = sortH(p.h));
+  G.pkt=0; G.pkp=-1; G.ph='B'; G.bc=0; G.hr=null; G.tk=Array.of(); G.ls=null; G.fin=0;
+  G.tn = (G.dl+1)%5; G.msg = 'Раздал '+G.pl.at(G.dl).n+'. Козырь: '+G.tc.l+G.tc.s; step();
+}
+
+const sortH = h => h.slice().sort((a,b) => ((b.s===G.tc.s)-(a.s===G.tc.s)) || (S.indexOf(a.s)-S.indexOf(b.s)) || (b.v-a.v));
+
+function combo(h) {
+  if(h.filter(c=>c.v===11).length===4) return {r:4,l:'Четыре мальца!',d:-999,o:0};
+  if(h.filter(c=>c.v===14).length===4) return {r:3,l:'Четыре туза!',d:-20,o:20};
+  if(new Set(h.map(c=>c.s)).size===1) return h.at(0).s===G.tc.s ? {r:2,l:'Хороший рамс!',d:-10,o:10} : {r:1,l:'Простой рамс!',d:-5,o:5};
+  return null;
+}
+
+const has2M = h => h.filter(c=>c.v===11&&!red(c.s)).length>=2 || h.filter(c=>c.v===11&&red(c.s)).length>=2;
+const reqPlay = p => !G.pkt || p.ps>=2 || p.id===G.dl || p.sc===1 || p.h.some(c=>c.v===14);
+
+function step() {
+  draw();
+  if(G.ph==='B') { if(G.bc>=5) endBid(); else if(G.tn!==0) setTimeout(()=>botBid(G.tn),750); }
+  else if(G.ph==='P' && G.tn!==0) setTimeout(()=>botPlay(G.tn),800);
+}
+
+function bid(id, act) {
+  const p = G.pl.at(id), cb = combo(p.h);
+  if(act==='R' && cb) {
+    if(!G.hr || cb.r>G.hr.r) { G.hr={id,r:cb.r,l:cb.l,d:cb.d,o:cb.o}; G.rev={n:p.n,l:cb.l,c:p.h.slice()}; p.st=cb.l; G.msg=p.n+': '+cb.l; }
+    p.act = 1;
+  } else if(act==='Y') {
+    p.act = 1;
+    if(!G.pkt && G.bc<4) { G.pkp=(id+1)%5; p.st='Толкнул прикуп'; G.msg=p.n+' толкает прикуп на '+G.pl.at(G.pkp).n; }
+    else { p.st='Играю'; G.msg=p.n+': Играю!'; }
+  } else if(act==='N') { p.fld=1; p.ps++; p.st='Пас ('+p.ps+'/2)'; G.msg=p.n+': Пас ('+p.ps+'/2)'; }
+  else if(act==='B') { p.h=sortH(G.pk.slice()); G.pkt=1; p.act=1; p.st='Взял прикуп'; G.msg=p.n+' взял прикуп и играет!'; }
+  G.bc++; G.tn=(G.tn+1)%5; step();
+}
+
+function botBid(id) {
+  const p = G.pl.at(id), cb = combo(p.h), str = p.h.filter(c=>c.s===G.tc.s||c.v>=13).length;
+  if(cb && (!G.hr || cb.r>G.hr.r)) return bid(id,'R');
+  if(!G.pkt) return bid(id, (str===0 && Math.random()<0.6) ? 'B' : 'Y');
+  bid(id, (reqPlay(p)||str>=1) ? 'Y' : 'N');
+}
+
+function endBid() {
+  if(G.hr) {
+    const r = G.hr, w = G.pl.at(r.id);
+    if(r.r===4) { w.sc=0; G.ph='END'; G.msg=w.n+' собрал 4 мальца! Победа!'; return draw(); }
+    G.pl.forEach(p => { if(p.id===r.id) p.sc=(p.sc+r.d<0)?p.sc+5:p.sc+r.d; else p.sc+=r.o; });
+    if(w.sc===0) { G.ph='END'; G.msg=w.n+' закрыл партию: '+r.l; return draw(); }
+    draw(); return setTimeout(nextRound,2500);
+  }
+  const act = G.pl.filter(p=>p.act);
+  if(act.length<=1) {
+    const lone = act.at(0) || G.pl.at(G.dl);
+    if(lone.sc-1===0) { lone.sc=0; G.ph='END'; G.msg=lone.n+' вышел в ноль!'; return draw(); }
+    lone.sc = Math.max(0,lone.sc-1); G.msg='Все пас. '+lone.n+' списал 1 очко.'; draw(); return setTimeout(nextRound,1800);
+  }
+  G.ph='P'; let st=(G.dl+1)%5; while(!G.pl.at(st).act) st=(st+1)%5;
+  G.tn=st; G.msg='Ходит '+G.pl.at(st).n; step();
+}
+
+function legal(p) {
+  const h = p.h, t = G.tc.s;
+  if(G.tk.length===0) {
+    const ta = h.filter(c=>c.s===t&&c.v===14); if(ta.length) return ta;
+    let m = Array.of();
+    for(let s of new Set(h.map(c=>c.s))) {
+      if(h.some(c=>c.s===s&&c.v===13) && h.some(c=>c.s===s&&c.v===12)) {
+        const pair = h.filter(c=>c.s===s&&(c.v===13||c.v===12));
+        if(s===t) return pair; m = m.concat(pair);
+      }
+    }
+    return m.length ? m : h;
+  }
+  const w = trickWin().c, ss = h.filter(c=>c.s===G.ls);
+  if(ss.length) { if(w.s===G.ls) { const hi=ss.filter(c=>c.v>w.v); if(hi.length) return hi; } return ss; }
+  const tr = h.filter(c=>c.s===t);
+  if(tr.length) { if(w.s===t) { const ht=tr.filter(c=>c.v>w.v); if(ht.length) return ht; } return tr; }
+  return h;
+}
+
+function trickWin() {
+  const t = G.tc.s; let b = G.tk.at(0);
+  for(let i=1;i<G.tk.length;i++) { let c=G.tk.at(i); if((c.c.s===b.c.s&&c.c.v>b.c.v)||(c.c.s===t&&b.c.s!==t)) b=c; }
+  return b;
+}
+
+function play(id, idx) {
+  const p = G.pl.at(id), c = p.h.at(idx);
+  if(id===0) { if(!legal(p).includes(c)) return; G.fin=0; }
+  else if(!p.m && has2M(p.h)) { p.m=1; p.st='Имею мальцов!'; G.msg=p.n+': Имею мальцов!'; }
+  p.h.splice(idx,1); if(G.tk.length===0) G.ls=c.s; G.tk.push({id,c});
+  if(G.tk.length < G.pl.filter(x=>x.act).length) { let nx=(id+1)%5; while(!G.pl.at(nx).act) nx=(nx+1)%5; G.tn=nx; step(); }
+  else { draw(); setTimeout(endTrick,900); }
+}
+
+function botPlay(id) {
+  const p = G.pl.at(id), lg = legal(p), tr = lg.filter(c=>c.s===G.tc.s);
+  play(id, p.h.indexOf((G.tk.length===0&&tr.length)?tr.at(0):lg.at(lg.length-1)));
+}
+
+function endTrick() {
+  const w = G.pl.at(trickWin().id); w.tr++; G.tk=Array.of(); G.ls=null;
+  if(w.sc-(w.tr+(w.m?5:0))===0) {
+    if(w.id===0) { G.tn=0; G.fin=1; G.msg='Ровно 0! Жми «РАМС ЗАКОНЧЕН!»'; return draw(); }
+    G.td=1; w.sc=0; G.ph='END'; G.msg=w.n+' сказал «Рамс закончен!» и перевернул козырь!'; return draw();
+  }
+  if(w.h.length===0) return scoreRound();
+  G.tn=w.id; G.msg='Взятку взял '+w.n; step();
+}
+
+function scoreRound() {
+  G.pl.forEach(p => {
+    if(!p.act) return;
+    if(p.m) { if(p.tr>0) p.sc=(p.sc-(5+p.tr)<0)?p.sc+5:p.sc-(5+p.tr); }
+    else if(p.tr===0) p.sc+=5;
+    else p.sc=(p.sc-p.tr<0)?p.sc+5:p.sc-p.tr;
+  });
+  G.msg='Сдача завершена. Новая раздача...'; draw(); setTimeout(nextRound,2400);
+}
+
+function rules(open) {
+  let old = document.getElementById('rov'); if(old) old.remove(); if(!open) return;
+  const ov = el('div','position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:99;display:flex;justify-content:center;align-items:center;padding:12px'); ov.id='rov';
+  const bx = el('div','background:#163826;border:2px solid #ffd700;border-radius:12px;padding:14px;max-width:420px;font-size:12.5px;line-height:1.4');
+  bx.appendChild(el('div','font-size:16px;font-weight:800;color:#ffd700;margin-bottom:8px','📖 Правила «РАМС 5×5»'));
+  Array.of(
+    '• <b>Цель:</b> Списать 20 очков ровно в <b>0</b>.',
+    '• <b>Обязон:</b> Пока прикуп не взят, пасовать нельзя (играешь и толкаешь прикуп или берёшь прикуп). За партию максимум <b>2 паса</b>. Сдающий, игрок на 1 очке и с Тузом не пасуют.',
+    '• <b>Рамсы (в свою очередь):</b> Простой (–5/+5), Хороший (–10/+10), 4 туза (–20/+20), 4 мальца (победа).',
+    '• <b>2 мальца (одного цвета):</b> Жми «Имею мальцов!» при ходе: –5 + взятки (0 взяток = стоишь на месте).',
+    '• <b>Ход:</b> Козырной туз или марьяж ходят первыми. Перебивать старше обязательно! Перебор = +5 в гору. На 0 не ходи — жми «РАМС ЗАКОНЧЕН!».'
+  ).forEach(t => bx.appendChild(el('div','margin-bottom:6px',t)));
+  bx.appendChild(el('button','width:100%;margin-top:8px;padding:9px;border:none;border-radius:8px;background:#2e7d32;color:#fff;font-weight:700','Понятно, в игру!',()=>rules(0)));
+  ov.appendChild(bx); document.body.appendChild(ov);
+}
+
+function draw() {
+  const root = document.body; root.innerHTML = '';
+  const top = el('div','display:flex;justify-content:space-between;align-items:center;padding:5px 10px;background:rgba(0,0,0,0.55);font-size:12px;flex-shrink:0');
+  top.appendChild(el('b','color:#ffd700','♠ РАМС 5×5'));
+  top.appendChild(el('span','','Сдача #'+G.rn));
+  const rb = el('div','display:flex;gap:6px');
+  rb.appendChild(el('button','background:#d4af37;color:#000;font-weight:700;border:none;padding:4px 8px;border-radius:6px','Правила',()=>rules(1)));
+  rb.appendChild(el('button','background:#444;color:#fff;border:none;padding:4px 8px;border-radius:6px','Новая',newGame));
+  top.appendChild(rb); root.appendChild(top);
+
+  const tbl = el('div','position:relative;flex:1;width:100%;max-width:650px;margin:0 auto;overflow:hidden');
+  const pos = Array.of('','top:42%;left:4px;transform:translateY(-50%)','top:6px;left:4%','top:6px;right:4%','top:42%;right:4px;transform:translateY(-50%)');
+  for(let i=1;i<=4;i++) {
+    const p = G.pl.at(i), act = (G.tn===i&&G.ph!=='END')?'border-color:#ffd700;box-shadow:0 0 10px #ffd700;':'border-color:rgba(255,255,255,0.2);';
+    const b = el('div','position:absolute;'+pos.at(i)+';background:rgba(0,0,0,0.72);border:1.5px solid;'+act+'border-radius:8px;padding:3px 6px;text-align:center;min-width:78px;font-size:10px;opacity:'+(p.fld?'0.4':'1'));
+    b.appendChild(el('div','font-weight:700',p.n+(G.dl===i?' (Д)':'')));
+    b.appendChild(el('div','font-size:12px;font-weight:800;color:#ffd700',p.sc+' очк.'));
+    b.appendChild(el('div','color:#a5d6a7','Вз:'+p.tr+' | Пас:'+p.ps+'/2'));
+    b.appendChild(el('div','color:#ffcc80;min-height:11px',p.st));
+    tbl.appendChild(b);
+  }
+
+  const cen = el('div','position:absolute;top:52%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:205px');
+  const dr = el('div','display:flex;gap:12px;align-items:center');
+  const tc = G.td?'background:#8b0000;color:transparent;border:2px solid #fff;':'background:#fff;color:'+(G.tc&&red(G.tc.s)?'#d32f2f':'#111')+';';
+  dr.appendChild(el('div','text-align:center;font-size:9px',LT+'div style="width:34px;height:46px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;margin:0 auto 2px;'+tc+'"'+GT+(G.td?'':(G.tc?G.tc.l+G.tc.s:'?'))+LT+'/div'+GT+(G.td?'Перевёрнут!':'Козырь')));
+  if(!G.pkt) dr.appendChild(el('div','text-align:center;font-size:9px',LT+'div style="width:34px;height:46px;border-radius:5px;background:#8b0000;border:2px solid #fff;margin:0 auto 2px"'+GT+LT+'/div'+GT+'Прикуп'));
+  cen.appendChild(dr);
+  cen.appendChild(el('div','background:rgba(0,0,0,0.8);color:#fff59d;padding:3px 7px;border-radius:10px;font-size:10px;text-align:center;width:100%',G.msg));
+
+  const trk = el('div','min-height:54px;width:100%;background:rgba(0,0,0,0.28);border:1px dashed rgba(255,255,255,0.3);border-radius:8px;display:flex;justify-content:center;align-items:center;gap:4px;padding:3px');
+  G.tk.forEach(t => {
+    const sl = el('div','text-align:center;font-size:9px');
+    sl.appendChild(el('div','width:32px;height:42px;border-radius:4px;background:#fff;color:'+(red(t.c.s)?'#d32f2f':'#111')+';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px',t.c.l+t.c.s));
+    sl.appendChild(el('div','',G.pl.at(t.id).n)); trk.appendChild(sl);
+  });
+  cen.appendChild(trk); tbl.appendChild(cen);
+
+  if(G.rev) {
+    const rb = el('div','position:absolute;top:52%;left:50%;transform:translate(-50%,-50%);background:rgba(10,30,18,0.96);border:2px solid #ffd700;border-radius:12px;padding:8px;z-index:50;text-align:center');
+    rb.appendChild(el('div','color:#ffd700;font-weight:800;font-size:11px;margin-bottom:5px',G.rev.n+' высветил: '+G.rev.l));
+    const rr = el('div','display:flex;gap:4px;justify-content:center');
+    G.rev.c.forEach(c => rr.appendChild(el('div','width:32px;height:46px;background:#fff;color:'+(red(c.s)?'#d32f2f':'#111')+';border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px',c.l+c.s)));
+    rb.appendChild(rr); tbl.appendChild(rb);
+  }
+  root.appendChild(tbl);
+
+  const bot = el('div','background:rgba(0,0,0,0.88);padding:5px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0');
+  const me = G.pl.at(0);
+  bot.appendChild(el('div','font-size:11.5px','Вы'+(G.dl===0?' (Д)':'')+' • '+LT+'b style="color:#ffd700;font-size:14px"'+GT+me.sc+' очк.'+LT+'/b'+GT+' • Вз: '+me.tr+' • Пас: '+me.ps+'/2 '+me.st));
+
+  const btns = el('div','display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:28px');
+  const mk = (t,bg,f) => btns.appendChild(el('button','padding:5px 9px;border:none;border-radius:6px;font-weight:700;font-size:11px;color:#fff;background:'+bg,t,f));
+  if(G.ph==='END') mk('🏆 Сыграть новую партию','#ef6c00',newGame);
+  else if(G.ph==='B'&&G.tn===0) {
+    const cb = combo(me.h); if(cb) mk(cb.l,'#d4af37',()=>bid(0,'R'));
+    mk(!G.pkt&&G.bc<4?'Играю (толкнуть прикуп)':'Играю','#2e7d32',()=>bid(0,'Y'));
+    if(!reqPlay(me)) mk('Пас ('+(2-me.ps)+' ост.)','#c62828',()=>bid(0,'N'));
+    if(!G.pkt) mk('Беру прикуп','#ef6c00',()=>bid(0,'B'));
+  } else if(G.ph==='P'&&G.tn===0) {
+    if(G.fin) mk('🏆 РАМС ЗАКОНЧЕН! (Перевернуть козырь)','#ef6c00',()=>{G.td=1;me.sc=0;G.ph='END';G.msg='Победа! Вы сказали «Рамс закончен!» и перевернули козырь!';draw();});
+    if(!me.m&&has2M(me.h)) mk('Имею мальцов!','#d4af37',()=>{me.m=1;me.st='Имею мальцов!';G.msg='Вы объявили: «Имею мальцов!»';draw();});
+  }
+  bot.appendChild(btns);
+
+  const hand = el('div','display:flex;justify-content:center;gap:4px;min-height:70px');
+  const can = G.ph==='P'&&G.tn===0, lg = can?legal(me):Array.of();
+  me.h.forEach((c,idx) => {
+    const ok = can&&lg.includes(c), bd = ok?'2px solid #ffd700;transform:translateY(-3px);':'2px solid #ddd;', op = (can&&!ok)?'0.42':'1';
+    const card = el('div','width:50px;height:68px;background:#fff;color:'+(red(c.s)?'#d32f2f':'#111')+';border-radius:6px;display:flex;flex-direction:column;justify-content:space-between;padding:3px 4px;font-weight:800;border:'+bd+'opacity:'+op,'',ok?()=>play(0,idx):null);
+    card.appendChild(el('div','font-size:12px;line-height:1',c.l+c.s));
+    card.appendChild(el('div','font-size:20px;text-align:center;line-height:1',c.s));
+    card.appendChild(el('div','font-size:12px;line-height:1;text-align:right;transform:rotate(180deg)',c.l+c.s));
+    hand.appendChild(card);
+  });
+  bot.appendChild(hand); root.appendChild(bot);
+}
+newGame();
+</script>
+</body>
+</html>
