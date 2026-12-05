@@ -254,3 +254,40 @@ newGame();
 </script>
 </body>
 </html>
+<!-- Кнопка Позвать друга -->
+<button id="inviteBtn" onclick="inviteFriend()" style="
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 9999;
+  background: linear-gradient(135deg, #2aabee, #229ed9);
+  color: #ffffff;
+  border: none;
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: bold;
+  font-family: sans-serif;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+">
+  📲 Позвать друга
+</button>
+
+<script>
+function inviteFriend() {
+  const domain = "https://t" + ".me/";
+  const botUrl = domain + "rams_card_1977_bot";
+  const shareText = "🃏 Заходи сыграть в классический «Рамс» 5х5 (32 карты) прямо в Телеграме! Без скачивания, с прикупом:";
+  const fullShareUrl = domain + "share/url?url=" + encodeURIComponent(botUrl) + "&text=" + encodeURIComponent(shareText);
+
+  if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) {
+    window.Telegram.WebApp.openTelegramLink(fullShareUrl);
+  } else {
+    window.open(fullShareUrl, "_blank");
+  }
+}
+</script>
